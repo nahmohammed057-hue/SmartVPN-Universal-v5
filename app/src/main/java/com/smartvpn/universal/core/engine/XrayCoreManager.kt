@@ -11,6 +11,10 @@ import libv2ray.Libv2ray
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 object XrayCoreManager {
 
@@ -37,6 +41,27 @@ object XrayCoreManager {
             FileLogger.log("XrayCore", "Initialized libv2ray version=$ver env=$envDir")
         }.onFailure { err ->
             FileLogger.log("XrayCore", "initCoreEnv failed: ${err.localizedMessage}")
+        }
+    }
+
+    // libv2ray's startLoop is a blocking native call. A coroutine timeout cannot interrupt it,
+    // so it runs on its own daemon thread and the caller waits at most timeoutMs.
+    private val startExecutor: ExecutorService = Executors.newCachedThreadPool { r ->
+        Thread(r, "xray-startloop").apply { isDaemon = true }
+    }
+
+    fun startCoreWithTimeout(configJson: String, tunFd: Int, timeoutMs: Long): Boolean {
+        val future = startExecutor.submit<Boolean> { startCore(configJson, tunFd) }
+        return try {
+            future.get(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            FileLogger.log("XrayCore", "startLoop exceeded ${timeoutMs}ms; aborting")
+            future.cancel(true)
+            stopCore()
+            false
+        } catch (err: Exception) {
+            FileLogger.log("XrayCore", "startCoreWithTimeout failed: ${err.localizedMessage}")
+            false
         }
     }
 

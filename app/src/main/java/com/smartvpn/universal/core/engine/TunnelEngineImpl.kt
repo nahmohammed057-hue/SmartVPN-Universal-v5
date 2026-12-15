@@ -112,7 +112,7 @@ class TunnelEngineImpl(
         activeTunFd = tunPfd
 
         val configJson = XrayCoreManager.buildXrayConfigJson(config)
-        val started = XrayCoreManager.startCore(configJson, tunPfd.fd)
+        val started = XrayCoreManager.startCoreWithTimeout(configJson, tunPfd.fd, timeoutMs = 8_000L)
         if (!started || !XrayCoreManager.isRunning()) {
             stopXrayAndTunResources()
             _tunnelState.value = TunnelState.Error("Xray-core failed to start for ${config.serverAddress}:${config.port}.")
