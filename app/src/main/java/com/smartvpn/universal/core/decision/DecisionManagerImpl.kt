@@ -366,27 +366,8 @@ class DecisionManagerImpl(
                 FileLogger.log("CLIPBOARD", "Ignored non-config clipboard text (length=${clipText.length})")
             }
 
-            // 2. Storage files via Shizuku & Shared Folders
-            val discoveredApps = universalDiscovery.scanInstalledVpnApps()
-            _uiState.value = _uiState.value.copy(
-                discoveredAppsCount = discoveredApps.size,
-                discoveredAppNames = discoveredApps.map { it.appName }
-            )
-
-            if (allExtracted.isEmpty()) {
-                _uiState.value = _uiState.value.copy(extractionStatus = "2. Scanning Shizuku & storage files...")
-                val storageConfigs = extractionEngine.scanAllSharedStorageConfigs(discoveredApps.map { it.packageName })
-                if (storageConfigs.isNotEmpty()) {
-                    allExtracted.addAll(storageConfigs)
-                    lastLayer = if (extractionEngine.verifyWithShizuku()) {
-                        ExtractionLayer.SHIZUKU_STORAGE
-                    } else {
-                        ExtractionLayer.STORAGE_ACCESS_FRAMEWORK
-                    }
-                    persistAllConfigs(storageConfigs)
-                    FileLogger.logStateTransition("CONNECT_PIPELINE", "STORAGE_OK", "count=${storageConfigs.size}")
-                }
-            }
+            // 2. Storage/Shizuku extraction removed in v6: it depended on root-like access
+            // that is not available on this device. Sources are free subscriptions and Telegram.
 
             // 3. Free subscription URLs (12 verified HTTP-200 endpoints)
             if (allExtracted.isEmpty() && savedServerDao.getServerCount() < 10) {
