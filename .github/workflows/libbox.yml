@@ -36,6 +36,18 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: bash scripts/build_libbox.sh
 
+      - name: Inspect libbox.aar API
+        run: |
+          cd libbox-out
+          mkdir -p x && cd x && unzip -o -q ../libbox.aar
+          echo "== entries =="; unzip -l ../libbox.aar | tail -n +1 | head -60
+          echo "== public classes in libbox package =="; find . -name '*.class' | grep -i 'libbox' | sed 's|^\./||' | head -150
+          echo "== javap of key classes =="
+          for c in $(find . -name '*.class' | grep -i 'libbox/Libbox\|libbox/BoxService\|libbox/SetupOptions\|libbox/PlatformInterface' | sed 's|^\./||; s|\.class$||; s|/|.|g'); do
+            javap -cp classes.jar -p "$c" 2>/dev/null || javap -cp . -p "$c" 2>/dev/null || true
+          done
+          echo "== tun strings in native lib =="; for so in $(find . -name 'libgojni.so' -o -name '*.so' | head -4); do echo "$so"; strings -n 5 "$so" | grep -ciE 'tun' ; done
+
       - name: Upload libbox.aar
         uses: actions/upload-artifact@v4
         with:
