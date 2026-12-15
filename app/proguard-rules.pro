@@ -1,0 +1,9 @@
+-keep class com.wireguard.** { *; }
+-keep class com.tim.** { *; }
+-keep class net.openvpn.** { *; }
+-keep class com.jcraft.jsch.** { *; }
+-keep class libv2ray.** { *; }
+-keep class go.** { *; }
+-keep class rikka.shizuku.** { *; }
+-keep class moe.shizuku.** { *; }
+-keep class com.smartvpn.universal.core.database.** { *; }
