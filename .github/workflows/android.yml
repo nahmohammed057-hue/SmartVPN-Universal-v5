@@ -2,7 +2,7 @@ name: Android CI Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, sing-box-core ]
   pull_request:
     branches: [ main ]
 
@@ -29,6 +29,28 @@ jobs:
         run: |
           chmod +x scripts/fetch_xray_libs.sh
           bash scripts/fetch_xray_libs.sh
+
+      - name: Clone sing-box (latest stable)
+        run: bash scripts/clone_singbox.sh
+
+      - name: Set up Go from sing-box go.mod
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: sing-box/go.mod
+
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Build libbox.aar (sing-box core)
+        run: bash scripts/build_libbox.sh
+
+      - name: Upload libbox.aar Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libbox-aar
+          path: libbox-out/libbox.aar
 
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
