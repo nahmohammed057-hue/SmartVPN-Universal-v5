@@ -1,0 +1,42 @@
+# Untested on GitLab yet. Builds libbox.aar (sing-box) and then the debug APK.
+image: eclipse-temurin:17-jdk
+
+stages:
+  - build
+
+build-apk:
+  stage: build
+  timeout: 120 minutes
+  variables:
+    ANDROID_HOME: /opt/android-sdk
+    GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq wget unzip git make curl build-essential > /dev/null
+    # Android SDK command-line tools
+    - mkdir -p $ANDROID_HOME/cmdline-tools && cd $ANDROID_HOME/cmdline-tools
+    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdtools.zip
+    - unzip -q cmdtools.zip && mv cmdline-tools latest && rm cmdtools.zip
+    - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+    - yes | sdkmanager --licenses > /dev/null
+    - sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" > /dev/null
+    - export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
+    # Gradle 8.11.1
+    - wget -q https://services.gradle.org/distributions/gradle-8.11.1-bin.zip -O gradle.zip && unzip -q gradle.zip -d /opt && rm gradle.zip
+    - export PATH=$PATH:/opt/gradle-8.11.1/bin
+  script:
+    - export ANDROID_HOME=/opt/android-sdk ANDROID_NDK_HOME=/opt/android-sdk/ndk/27.2.12479018
+    - export PATH=$PATH:/opt/gradle-8.11.1/bin:/opt/android-sdk/cmdline-tools/latest/bin
+    - bash scripts/clone_singbox.sh
+    # Go version from sing-box go.mod
+    - GO_VER=$(awk '/^go /{print $2; exit}' sing-box/go.mod)
+    - wget -q https://go.dev/dl/go${GO_VER}.linux-amd64.tar.gz -O go.tgz && tar -C /opt -xzf go.tgz && rm go.tgz
+    - export PATH=$PATH:/opt/go/bin:$HOME/go/bin
+    - bash scripts/build_libbox.sh
+    - bash scripts/fetch_xray_libs.sh
+    - gradle assembleDebug --no-daemon
+  artifacts:
+    name: smartvpn-debug-apk
+    paths:
+      - app/build/outputs/apk/debug/*.apk
+      - libbox-out/libbox.aar
+    expire_in: 2 weeks
